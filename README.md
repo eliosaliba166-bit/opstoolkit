@@ -131,6 +131,10 @@ claude mcp add --transport http opstoolkit \
 
 Swap in any Actor name from the tables above. Adding an Actor also loads Apify's helper tools for reading run results. The URL format is in [Apify's MCP docs](https://docs.apify.com/integrations/mcp). The config shape for your client may differ slightly, so check its docs if the server does not appear.
 
+### MCP server
+
+Prefer a local server that calls the Actors with your own token? [`mcp/`](mcp/) holds **opstoolkit-mcp**, a stdio MCP server for Claude Desktop, Cursor and other clients with 12 tools (leads, contact finder, email validator, website to markdown, OCR, SEO audit and more). Each tool states its Apify price, runs bill your own Apify account, and a per-call spending cap is on by default. Setup and the tool list: [mcp/README.md](mcp/README.md).
+
 ## Automations: n8n and Make
 
 | Folder | What is in it |
