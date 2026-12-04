@@ -1,0 +1,245 @@
+{
+  "name": "Sitemap URLs, then SEO and broken link audit (opstoolkit)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "01d8964e-96a3-5d6a-855a-bfae473eb3d0",
+      "name": "Manual trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "baa697fb-87d2-5e95-be81-cdaf92ef4dab",
+              "name": "site",
+              "value": "https://example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "719a44c6-4092-559d-933e-09d2820adf66",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/opstoolkit~sitemap-url-extractor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sites: [$json.site], maxUrls: 2000 }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "0de0eb80-b20a-53d8-bed6-fe9d864afaf5",
+      "name": "List sitemap URLs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Count the URLs and pick the sitemap the extractor found.\nconst rows = $input.all().map(i => i.json).filter(r => r.url);\nif (!rows.length) return [];   // no sitemap: stop here, nothing to audit\nconst site = $('Settings').first().json.site;\nconst sitemapUrl = rows[0].sitemapUrl || '';\nreturn [{ json: { site, sitemapUrl, urlCount: rows.length, maxPages: Math.min(rows.length, 100) } }];"
+      },
+      "id": "9a456f5b-3443-5467-8a6a-f3370c733d55",
+      "name": "Pick sitemap and count",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/opstoolkit~site-seo-link-audit/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  startUrl: $json.site,\n  discovery: 'sitemap',\n  sitemapUrl: $json.sitemapUrl,\n  maxPages: $json.maxPages,\n  checkExternalLinks: true,\n  maxLinkChecks: 500\n}) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "1b306e23-8ac9-5960-9b55-4e974ee3338c",
+      "name": "Audit pages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep pages with problems, worst first, as flat sheet rows.\nconst rows = $input.all().map(i => i.json).filter(r => r.url && r.issueCount > 0);\nrows.sort((a, b) => b.issueCount - a.issueCount);\nconst asText = x => typeof x === 'string' ? x : (x.type || x.code || x.issue || JSON.stringify(x));\nreturn rows.map(r => ({ json: {\n  url: r.url,\n  statusCode: r.statusCode,\n  issueCount: r.issueCount,\n  brokenLinksCount: r.brokenLinksCount,\n  issues: (r.issues || []).map(asText).join('; '),\n  title: r.title || '',\n  titleLength: r.titleLength,\n  metaDescriptionLength: r.metaDescriptionLength,\n  h1Count: r.h1Count,\n  imagesMissingAlt: r.imagesMissingAlt,\n} }));"
+      },
+      "id": "8c41211a-a364-55f4-a52f-36dbf48e3be6",
+      "name": "Keep pages with issues",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "SEO issues",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "1569ddd2-978e-52d7-87ad-9f4802c507a5",
+      "name": "Add to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1560,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "List a site's sitemap URLs, then audit those pages for SEO problems and broken links.\n\nSet your site in 'Settings'. The audit is capped at 100 pages here to keep a test run cheap: raise maxPages in 'Pick sitemap and count' when you are ready. The sheet needs a header row with: url, statusCode, issueCount, brokenLinksCount, issues, title, titleLength, metaDescriptionLength, h1Count, imagesMissingAlt.",
+        "height": 240,
+        "width": 460
+      },
+      "id": "3a7f8027-1d6c-50a1-8e22-5de260d14896",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        20
+      ]
+    }
+  ],
+  "connections": {
+    "Manual trigger": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "List sitemap URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List sitemap URLs": {
+      "main": [
+        [
+          {
+            "node": "Pick sitemap and count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick sitemap and count": {
+      "main": [
+        [
+          {
+            "node": "Audit pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit pages": {
+      "main": [
+        [
+          {
+            "node": "Keep pages with issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep pages with issues": {
+      "main": [
+        [
+          {
+            "node": "Add to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

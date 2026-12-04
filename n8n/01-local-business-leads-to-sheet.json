@@ -1,0 +1,187 @@
+{
+  "name": "Local business leads to cleaned Google Sheet (opstoolkit)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "5f8b3c4f-3884-58d7-b018-9500bb9a7404",
+      "name": "Manual trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/opstoolkit~local-business-leads/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"categories\": [\n    \"dentist\"\n  ],\n  \"location\": \"Beirut\",\n  \"mode\": \"leads\",\n  \"maxResults\": 100,\n  \"requirePhone\": true,\n  \"excludeChains\": true\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "1c1cec89-fddc-53ef-9bd0-a72a97bd7554",
+      "name": "Find businesses",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flatten one lead per row so the cleaner and the sheet get plain columns.\nconst rows = $input.all()\n  .map(i => i.json)\n  .filter(r => r.name)\n  .map(r => ({\n    name: r.name,\n    category: r.category,\n    address: r.address,\n    city: r.city,\n    country: r.country,\n    phone: r.phone || '',\n    website: r.website || '',\n    domain: r.domain || '',\n    email: (r.emails || []).join(', '),\n    facebook: r.facebook || '',\n    instagram: r.instagram || '',\n  }));\nif (!rows.length) return [];\nreturn [{ json: { rows } }];"
+      },
+      "id": "324c0473-dfa7-5d4b-baea-2e0a305e34b0",
+      "name": "Collect rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/opstoolkit~dataset-cleaner/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  rows: $json.rows,\n  defaultCountry: 'LB',\n  rules: [\n    '*: trim',\n    'name: title',\n    'phone: phone country=LB invalid=blank',\n    'website: url'\n  ],\n  dedupeBy: ['phone', 'domain'],\n  dedupeMode: 'loose',\n  dedupeMatch: 'any',\n  keep: 'most-complete'\n}) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "049cdf89-2fc4-5bc8-a8f3-2bc471693636",
+      "name": "Clean rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "af85c0fa-9e30-5cde-a5d1-f67e8dc67454",
+      "name": "Add to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "Local business leads, cleaned, into a sheet.\n\n1. Create a Header Auth credential named 'Apify API token': name Authorization, value Bearer YOUR_APIFY_TOKEN.\n2. Change the business type and place in 'Find businesses'. Change the country code ('LB') in 'Clean rows' to match.\n3. Put your spreadsheet ID in the last node. The sheet needs a header row with: name, category, address, city, country, phone, website, domain, email, facebook, instagram.",
+        "height": 240,
+        "width": 460
+      },
+      "id": "e0617884-926c-56ee-a2a6-66f5384868c2",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        20
+      ]
+    }
+  ],
+  "connections": {
+    "Manual trigger": {
+      "main": [
+        [
+          {
+            "node": "Find businesses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find businesses": {
+      "main": [
+        [
+          {
+            "node": "Collect rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect rows": {
+      "main": [
+        [
+          {
+            "node": "Clean rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean rows": {
+      "main": [
+        [
+          {
+            "node": "Add to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

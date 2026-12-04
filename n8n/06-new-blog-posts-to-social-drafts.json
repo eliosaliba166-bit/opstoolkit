@@ -1,0 +1,228 @@
+{
+  "name": "New blog posts to social post drafts (opstoolkit)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "e99c2888-7846-5b5d-b6fc-6bb00be19bb9",
+      "name": "Weekdays at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/opstoolkit~feed-extractor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"feeds\": [\n    \"https://blog.apify.com\"\n  ],\n  \"onlyNew\": true,\n  \"stateStore\": \"social-drafts-feed-state\",\n  \"maxPostsPerFeed\": 3,\n  \"fullText\": false\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "4463540c-b554-5da5-acda-018940ceaf62",
+      "name": "Get new posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Edit these two lines to describe you and your audience.\nconst AUTHOR = 'Founder of a small software studio. Writes in plain, short sentences.';\nconst AUDIENCE = 'Developers and operators who follow our blog. Goal: get a few of them to read the post.';\n\nconst posts = $input.all().map(i => i.json).filter(p => p.title && p.url).slice(0, 5);\nif (!posts.length) return [];   // no new posts: stop\nconst jobs = posts.map(p => ({\n  task: 'linkedin-post-no-cringe',\n  label: p.url,\n  fields: {\n    IDEA_AND_DETAILS: `${p.title}\\n${p.summary || ''}\\n${p.url}`,\n    AUTHOR_BACKGROUND: AUTHOR,\n    AUDIENCE_AND_GOAL: AUDIENCE,\n    WRITING_SAMPLE: 'none',\n  },\n}));\nreturn [{ json: { jobs } }];"
+      },
+      "id": "9d71b9ad-7ee3-5887-8934-4ed947e4cc51",
+      "name": "Build copy jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/opstoolkit~ai-marketing-copy-toolkit/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jobs: $json.jobs, maxConcurrency: 3 }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "31c94edf-04ff-52cd-9618-dc0b2d744ad3",
+      "name": "Write social drafts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One row per draft. Rows where the model call failed are skipped (they are free).\nreturn $input.all()\n  .map(i => i.json)\n  .filter(r => r.status === 'ok' && r.markdown)\n  .map(r => ({ json: { post_url: r.label, draft: r.markdown, task: r.task, review: 'pending' } }));"
+      },
+      "id": "4111ff87-ee9f-50a1-85ef-2c21ad5e8ae5",
+      "name": "Draft rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Drafts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "4d864a8a-7084-5f85-88d7-ea963330ac37",
+      "name": "Add drafts to review sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1300,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "New blog posts become social post drafts in a sheet for you to review. Nothing is posted automatically.\n\nChange the feed, and the AUTHOR and AUDIENCE lines in 'Build copy jobs'. The sheet needs a header row with: post_url, draft, task, review. Each draft costs the Actor price plus the AI model cost on your Apify account.",
+        "height": 240,
+        "width": 460
+      },
+      "id": "b73fc9ff-ab0c-57d7-947d-6fa630b75791",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        20
+      ]
+    }
+  ],
+  "connections": {
+    "Weekdays at 9": {
+      "main": [
+        [
+          {
+            "node": "Get new posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get new posts": {
+      "main": [
+        [
+          {
+            "node": "Build copy jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build copy jobs": {
+      "main": [
+        [
+          {
+            "node": "Write social drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write social drafts": {
+      "main": [
+        [
+          {
+            "node": "Draft rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft rows": {
+      "main": [
+        [
+          {
+            "node": "Add drafts to review sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

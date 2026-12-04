@@ -1,0 +1,191 @@
+{
+  "name": "Product price-drop email alert (opstoolkit)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "f9f47bd5-81cb-5c67-93d8-10135241ec9f",
+      "name": "Every day at 7",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/opstoolkit~product-price-monitor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"urls\": [\n    \"https://web-scraping.dev/product/1\",\n    \"https://web-scraping.dev/product/2\"\n  ],\n  \"historyStore\": \"my-price-watch\",\n  \"dropThresholdPercent\": 5\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "da7b6d39-2c53-5823-b452-95ee8bc034ba",
+      "name": "Check prices",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fa203778-0a77-5711-8f20-659bc40cc334",
+              "leftValue": "={{ $json.alert }}",
+              "rightValue": "price_drop",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eb05de51-3703-5cfc-929d-62d85778b307",
+      "name": "Only price drops",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One email listing every product that dropped since the last run.\nconst items = $input.all().map(i => i.json);\nconst lines = items.map(p => {\n  const was = p.previousPrice != null ? `${p.previousPrice} ${p.currency}` : 'n/a';\n  return `${p.name}\\n  now ${p.price} ${p.currency}, was ${was} (${p.changePercent}%)\\n  ${p.url}`;\n});\nreturn [{ json: {\n  subject: `${items.length} price drop${items.length === 1 ? '' : 's'}`,\n  text: lines.join('\\n\\n'),\n} }];"
+      },
+      "id": "93bc7c43-67fb-5cbc-b02b-92c69923d115",
+      "name": "Build email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "alerts@example.com",
+        "toEmail": "you@example.com",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "2f3e1be6-187c-50b1-826e-50bacc8e79d0",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1040,
+        300
+      ],
+      "webhookId": "d71440fb-8348-5160-aa3b-cb25d6b0221a",
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "Check product prices daily and email only when something dropped.\n\nThe Actor remembers the last price in the key-value store named in 'historyStore'. The first run has nothing to compare against, so no alert is sent until the second run. Set your own product links, threshold, and email addresses.",
+        "height": 240,
+        "width": 460
+      },
+      "id": "531b0a8c-4541-5c8b-9e4e-65e9d057c549",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        20
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 7": {
+      "main": [
+        [
+          {
+            "node": "Check prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check prices": {
+      "main": [
+        [
+          {
+            "node": "Only price drops",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only price drops": {
+      "main": [
+        [
+          {
+            "node": "Build email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

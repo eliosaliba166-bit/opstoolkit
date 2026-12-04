@@ -1,0 +1,164 @@
+{
+  "name": "Website to markdown, then structured extraction (opstoolkit)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "4cfe077f-f8a8-5c12-8f51-64a321eda18d",
+      "name": "Manual trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/opstoolkit~website-to-markdown-rag/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"startUrls\": [\n    {\n      \"url\": \"https://crawlee.dev\"\n    }\n  ],\n  \"maxPages\": 10,\n  \"discovery\": \"sitemap-then-crawl\",\n  \"outputMode\": \"pages\",\n  \"minWords\": 30\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "6756a8c7-a432-59a5-81ec-e8d2a9a87408",
+      "name": "Website to markdown",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One string per page, trimmed so each page stays well inside the model's input limit.\nconst pages = $input.all().map(i => i.json).filter(p => p.markdown);\nif (!pages.length) return [];\nreturn [{ json: {\n  urls: pages.map(p => p.url),\n  texts: pages.map(p => p.markdown.slice(0, 12000)),\n} }];"
+      },
+      "id": "77d8e0e1-fdf7-50e4-9046-f4f280405258",
+      "name": "Prepare texts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/opstoolkit~ai-structured-extractor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  texts: $json.texts,\n  fields: [\n    'title',\n    'summary - one sentence, plain words',\n    'audience - who the page is written for',\n    'pricing_mentioned: boolean',\n    'contact_email: email'\n  ],\n  mode: 'single'\n}) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "b8cb1ef6-d4c3-5c74-a3fb-6f77bf2c94e0",
+      "name": "Extract structured data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// The extractor returns one row per text, in the same order. Put the page URL back on each row.\nconst urls = $('Prepare texts').first().json.urls;\nreturn $input.all().map((item, i) => ({\n  json: { url: urls[i], status: item.json.status, ...(item.json.data || {}), reason: item.json.reason || '' }\n}));"
+      },
+      "id": "e13365dd-3c06-59e8-8eec-39e5a83e223e",
+      "name": "Attach page URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Crawl a site to markdown, then pull fixed fields out of each page.\n\nChange startUrls and the fields list. The last node outputs one row per page: connect it to Google Sheets, Airtable or a database. 'Extract structured data' uses an AI model and bills the model cost to your Apify account on top of the Actor price.",
+        "height": 240,
+        "width": 460
+      },
+      "id": "c06e2b31-78a7-52d4-8128-c30f864d0142",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        20
+      ]
+    }
+  ],
+  "connections": {
+    "Manual trigger": {
+      "main": [
+        [
+          {
+            "node": "Website to markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Website to markdown": {
+      "main": [
+        [
+          {
+            "node": "Prepare texts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare texts": {
+      "main": [
+        [
+          {
+            "node": "Extract structured data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract structured data": {
+      "main": [
+        [
+          {
+            "node": "Attach page URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

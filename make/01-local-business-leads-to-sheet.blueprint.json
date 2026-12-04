@@ -1,0 +1,159 @@
+{
+  "name": "Local business leads to cleaned Google Sheet (opstoolkit)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": false,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/opstoolkit~local-business-leads/run-sync-get-dataset-items",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_TOKEN"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\n  \"categories\": [\n    \"dentist\"\n  ],\n  \"location\": \"Beirut\",\n  \"mode\": \"leads\",\n  \"maxResults\": 100,\n  \"requirePhone\": true,\n  \"excludeChains\": true\n}",
+        "parseResponse": false,
+        "timeout": "300",
+        "shareCookies": false,
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Find businesses"
+        },
+        "restore": {},
+        "expect": []
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": false,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/opstoolkit~dataset-cleaner/run-sync-get-dataset-items",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_TOKEN"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\n  \"rows\": {{1.data}},\n  \"flattenObjects\": true,\n  \"defaultCountry\": \"LB\",\n  \"rules\": [\"*: trim\", \"name: title\", \"phone: phone country=LB invalid=blank\", \"website: url\"],\n  \"dedupeBy\": [\"phone\", \"domain\"],\n  \"dedupeMode\": \"loose\",\n  \"dedupeMatch\": \"any\",\n  \"keep\": \"most-complete\"\n}",
+        "parseResponse": true,
+        "timeout": "300",
+        "shareCookies": false,
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Clean rows"
+        },
+        "restore": {},
+        "expect": []
+      }
+    },
+    {
+      "id": 3,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{2.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Each item"
+        },
+        "restore": {}
+      }
+    },
+    {
+      "id": 4,
+      "module": "google-sheets:addRow",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": null
+      },
+      "mapper": {
+        "mode": "select",
+        "valueInputOption": "USER_ENTERED",
+        "insertUnformatted": false,
+        "spreadsheetId": "/YOUR_SPREADSHEET_ID",
+        "sheetId": "Leads",
+        "includesHeaders": true,
+        "values": {
+          "0": "{{3.name}}",
+          "1": "{{3.category}}",
+          "2": "{{3.address}}",
+          "3": "{{3.city}}",
+          "4": "{{3.country}}",
+          "5": "{{3.phone}}",
+          "6": "{{3.website}}",
+          "7": "{{3.domain}}"
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Add a row"
+        },
+        "restore": {}
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}
