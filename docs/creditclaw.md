@@ -36,7 +36,7 @@ Try these straight after installing, on the empty site, before loading anything.
 
 ## Rovo agent (Best Agents check)
 
-8. Needs Rovo on the site. In Rovo chat pick the **Credit Recovery Agent** (if it is not listed, Rovo is not active on the site; Check the agent tools in step 7 shows what the agent receives). Ask "What is my credit exposure?" (a read-only answer ending in "Based on"). Ask "Build the claim packet for Nimbus Identity, last month": Rovo shows a **confirmation card**; click **Confirm selected** and the answer returns the link to the packet task in Jira. Ask "Send the claim to the vendor": the agent refuses. The agent has no admin switch; the exact menu path to open it differs by Rovo version.
+8. Needs Rovo on the site. Open Rovo chat from Jira (the Rovo agent runs in Jira; the app is Jira-only; Confluence's Rovo chat does not run it) and pick the **Credit Recovery Agent** (if it is not listed, Rovo is not active on the site; Check the agent tools in step 7 shows what the agent receives). Ask "What is my credit exposure?" (a read-only answer ending in "Based on"). Ask "Build the claim packet for Nimbus Identity, last month": Rovo shows a **confirmation card**; click **Confirm selected** and the answer returns the link to the packet task in Jira. Ask "Send the claim to the vendor": the agent refuses. The agent has no admin switch; the exact menu path to open it differs by Rovo version.
 
 ## MCP tools (Best app with Atlassian MCP check)
 

@@ -46,7 +46,7 @@ The release block refuses a Jira transition when the change fails a rule. It is 
 
 ## Optional: Rovo agent and MCP
 
-11. **Rovo agent:** Rovo must be active on the site. Open Rovo chat, choose **ITGC Tester**, and ask "How many changes were tested and how many have an exception?" It must call a tool and quote the figures; it is read-only. 
+11. **Rovo agent:** Rovo must be active on the site. Open Rovo chat from Jira (the Rovo agent runs in Jira; the app is Jira-only; Confluence's Rovo chat does not run it), choose **ITGC Tester**, and ask "How many changes were tested and how many have an exception?" It must call a tool and quote the figures; it is read-only. 
 12. **MCP (Preview feature, OFF by default).** A site admin switches it on: **Atlassian Administration (admin.atlassian.com) > Apps > Sites > your site > Connected apps > Population > View app details > Tools**. Then, in an MCP client, add the endpoint `https://mcp.atlassian.com/forge/2388cdbb-627a-4c6d-80c2-8f9f3da10306` (for Claude Code: `claude mcp add --transport http population <endpoint>`) and approve the Atlassian sign-in. Seven read-only tools are listed: `get-control-results`, `list-exceptions`, `get-change-path`, `verify-evidence-seal`, `sample-risk`, `get-app-status`, `backtest-gate` (the last one was added on 2026-12-07 and is not yet recorded on a live MCP client). If the switch is off or unavailable, everything above still works.
 13. **Offline re-performance is described in step 5a.**
 
